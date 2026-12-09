@@ -55,5 +55,37 @@ if($action == "insert"){
 
     header('Content-Type: application/json');
     echo json_encode($lectures);
+}else if($action == 'delete'){   // 講義の削除
+
+    $user_id = $_SESSION['user_id'];
+
+    $lecture_id = $data['lecture_id'];
+
+    $sql =
+        "DELETE FROM lectures
+         WHERE id = '$lecture_id'
+         AND user_id = '$user_id'";
+
+    $result = $conn->query($sql);
+
+    if($result){
+
+        $response = array(
+            "status" => "success",
+            "message" => "講義を削除しました"
+        );
+
+    }else{
+
+        $response = array(
+            "status" => "error",
+            "message" => "講義の削除に失敗しました"
+        );
+
+    }
+
+    header('Content-Type: application/json');
+    echo json_encode($response);
+
 }
 ?>

@@ -285,6 +285,8 @@ async function loadSidebar() {
     document.getElementById("sidebar").innerHTML = html;
 
     loadLectures();
+    
+    loadAssignments();
 
 }
 
@@ -301,6 +303,8 @@ function openLecturePopup() {
 
 function closeLectureDialog() {
 
+    clearLectureForm();
+
     document
         .getElementById("lectureDialog")
         .close();
@@ -308,7 +312,9 @@ function closeLectureDialog() {
 }
 
 // 課題管理のポップアップを開く
-function openAssignmentPopup() {
+async function openAssignmentPopup() {
+
+    await loadLectureOptions();
 
     document
         .getElementById("assignmentDialog")
@@ -375,33 +381,20 @@ async function saveLecture() {
 
         action: "insert",
 
-        user_id: 1,
-
         subject:
-            document
-            .getElementById("lectureName")
-            .value,
+            document.getElementById("lectureName").value,
 
         day_of_week:
-            document
-            .getElementById("lectureDay")
-            .value,
+            document.getElementById("lectureDay").value,
 
         period:
-            document
-            .getElementById("lecturePeriod")
-            .value,
+            document.getElementById("lecturePeriod").value,
 
         room:
-            document
-            .getElementById("lectureRoom")
-            .value,
+            document.getElementById("lectureRoom").value,
 
         teacher:
-            document
-            .getElementById("lectureTeacher")
-            .value
-
+            document.getElementById("lectureTeacher").value
     };
 
     console.log(data);
@@ -418,10 +411,59 @@ async function saveLecture() {
 
     if(result.status === "success") {
 
+        clearLectureForm();
+
         closeLectureDialog();
 
         loadLectures();
     }
+}
+
+// 課題管理保存
+async function saveAssignment() {
+
+    const data = {
+
+        action: "insert",
+
+        lecture_id:
+            document.getElementById(
+                "assignmentLecture"
+            ).value,
+
+        title:
+            document.getElementById(
+                "assignmentTitle"
+            ).value,
+
+        deadline:
+            document.getElementById(
+                "assignmentDeadline"
+            ).value,
+
+        status:
+            document.getElementById(
+                "assignmentStatus"
+            ).value
+
+    };
+
+    const result =
+        await post(
+            "php/assignment.php",
+            data
+        );
+
+    alert(result.message);
+
+    if(result.status === "success") {
+
+        closeAssignmentDialog();
+
+        loadAssignments();
+
+    }
+
 }
 
 // 講義取得関数
@@ -433,8 +475,6 @@ async function loadLectures() {
 
         action: "select",
 
-        user_id: 1
-
     };
 
     const lectures =
@@ -445,6 +485,11 @@ async function loadLectures() {
 
     console.log("取得結果");
     console.log(lectures);
+
+    document.getElementById(
+        "lectureCount"
+    ).textContent =
+        `(${lectures.length})`;
 
     const lectureList =
         document.getElementById(
@@ -469,15 +514,29 @@ async function loadLectures() {
 
         console.log(lecture);
 
-        const item =
-            document.createElement("div");
+        const item = document.createElement("div");
 
-        item.className =
-            "lecture-item";
+            item.className = "lecture-item";
 
-        item.textContent =
-            `${lecture.subject}
-            (${dayText[lecture.day_of_week]}曜 ${lecture.period}限)`;
+            item.innerHTML = `
+
+            <span>
+
+                ${lecture.subject}
+                (${dayText[lecture.day_of_week]}曜
+                ${lecture.period}限)
+
+            </span>
+
+            <button
+                class="lecture-delete"
+                onclick="deleteLecture(${lecture.id})">
+
+                ✕
+
+            </button>
+
+        `;
 
         lectureList.appendChild(item);
 
@@ -485,12 +544,270 @@ async function loadLectures() {
 
 }
 
+// 課題取得関数
+async function loadAssignments() {
+
+    const assignments =
+        await post(
+            "php/assignment.php",
+            {
+                action: "select"
+            }
+        );
+
+    document.getElementById(
+        "assignmentCount"
+    ).textContent =
+        `(${assignments.length})`;
+
+    assignments.sort(
+        (a, b) =>
+            new Date(a.deadline)
+            -
+            new Date(b.deadline)
+    );
+
+    const assignmentList =
+        document.getElementById(
+            "assignmentList"
+        );
+
+    const todayAssignmentList =
+        document.getElementById(
+            "todayAssignmentList"
+        );
+
+    assignmentList.innerHTML = "";
+
+    if(todayAssignmentList){
+        todayAssignmentList.innerHTML = "";
+    }
+
+    assignments.forEach(assignment => {
+
+        const deadline =
+            new Date(
+                assignment.deadline
+            );
+
+        const month =
+            deadline.getMonth() + 1;
+
+        const day =
+            deadline.getDate();
+
+        const hours =
+            String(
+                deadline.getHours()
+            ).padStart(2, "0");
+
+        const minutes =
+            String(
+                deadline.getMinutes()
+            ).padStart(2, "0");
+
+        const text =
+            `${assignment.title}
+            (${deadline.getMonth()+1}/${deadline.getDate()})`;
+
+        // サイドバー
+        const sideItem =
+            document.createElement("div");
+
+        sideItem.className =
+            "lecture-item";
+
+        sideItem.innerHTML = `
+
+            <span>
+
+                <strong>
+                    ${assignment.subject}
+                </strong>
+
+                <br>
+
+                ${assignment.title}
+
+                <br>
+
+                締切：
+                ${month}/${day}
+                ${hours}:${minutes}
+
+                (${deadline.getMonth() + 1}/${deadline.getDate()})
+
+            </span>
+
+            <button
+                class="lecture-delete"
+                onclick="deleteAssignment(${assignment.id})">
+
+                ✕
+
+            </button>
+
+        `;
+
+        assignmentList.appendChild(
+            sideItem
+        );
+
+        // 課題欄
+        if(todayAssignmentList){
+
+            const taskItem =
+                document.createElement("div");
+
+            taskItem.className =
+                "lecture-item";
+
+            taskItem.innerHTML = `
+
+                <strong>
+
+                    ${assignment.subject}
+
+                </strong>
+
+                <br>
+
+                ${assignment.title}
+
+                <br>
+
+                締切：
+                ${month}/${day}
+                ${hours}:${minutes}
+
+            `;
+
+            todayAssignmentList.appendChild(
+                taskItem
+            );
+
+        }
+
+    });
+
+}
+
+// 講義削除関数
+async function deleteLecture(id) {
+
+    if(
+        !confirm(
+            "この講義を削除しますか？"
+        )
+    ){
+        return;
+    }
+
+    const result =
+        await post(
+            "php/lecture.php",
+            {
+                action: "delete",
+                lecture_id: id
+            }
+        );
+
+    alert(result.message);
+
+    loadLectures();
+
+}
+
+function clearLectureForm() {
+
+    document.getElementById("lectureName").value = "";
+
+    document.getElementById("lectureTeacher").value = "";
+
+    document.getElementById("lectureDay").value = "1";
+
+    document.getElementById("lecturePeriod").value = "1";
+
+    document.getElementById("lectureRoom").value = "";
+
+}
+
+
+// 講義を課題プルダウンへ表示
+async function loadLectureOptions() {
+
+    const lectures =
+        await post(
+            "php/lecture.php",
+            {
+                action: "select"
+            }
+        );
+
+    const select =
+        document.getElementById(
+            "assignmentLecture"
+        );
+
+    select.innerHTML = "";
+
+    lectures.forEach(lecture => {
+
+        const option =
+            document.createElement("option");
+
+        option.value =
+            lecture.id;
+
+        option.textContent =
+            lecture.subject;
+
+        select.appendChild(option);
+
+    });
+
+}
+
+// 課題削除関数
+async function deleteAssignment(id) {
+
+    if(
+        !confirm(
+            "この課題を削除しますか？"
+        )
+    ){
+        return;
+    }
+
+    const result =
+        await post(
+            "php/assignment.php",
+            {
+                action: "delete",
+                assignment_id: id
+            }
+        );
+
+    alert(result.message);
+
+    loadAssignments();
+
+}
+
+
+
 
 window.openNotificationPopup =
     openNotificationPopup;
 
 window.openSettingPopup =
     openSettingPopup;
+
+window.deleteLecture =
+    deleteLecture;
+
+window.deleteAssignment =
+    deleteAssignment;
 
 // サイドバーが出てくる
 const sidebarBtn = document.getElementById("sidebarBtn");
@@ -874,6 +1191,13 @@ document
     .addEventListener(
         "click",
         saveLecture
+    );
+
+document
+    .getElementById("saveAssignmentBtn")
+    .addEventListener(
+        "click",
+        saveAssignment
     );
 
 
