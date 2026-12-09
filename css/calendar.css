@@ -117,6 +117,8 @@ header h1 {
     transform: translateX(-100%);
 
     transition: transform 0.3s ease;
+
+    overflow-y: auto;
 }
 
 /* 開いた状態 */
@@ -529,7 +531,7 @@ a {
 }
 
 /* ================================= */
-/* Googleカレンダーのような見た目
+/* Googleカレンダーのような見た目 */
 /* ================================= */
 
 
@@ -677,10 +679,10 @@ a {
 
 }
 
-<<<<<<< HEAD
-/* =================================
-   今日の予定
-================================= */
+
+/* ================================= */
+/* 今日の予定 */
+/* ================================= */
 
 #todayScheduleList {
     display: flex;
@@ -716,10 +718,12 @@ a {
 
 .no-schedule {
     color: #777;
-=======
+}
+
 /* ================================= */
 /* トグルスイッチ */
 /* ================================= */
+
 .setting-row {
 
     display: flex;
@@ -838,5 +842,64 @@ a {
 
     line-height: 1.5;
 
->>>>>>> main
+}
+
+/* ================================ */
+/* 講義削除 */
+/* ================================ */
+.lecture-item {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+}
+
+.lecture-delete {
+
+    border: none;
+
+    background: transparent;
+
+    color: red;
+
+    font-size: 16px;
+
+    cursor: pointer;
+
+}
+
+.lecture-delete:hover {
+
+    color: darkred;
+
+}
+
+/* ================================ */
+/* 課題表示用CSS */
+/* ================================ */
+#todayAssignmentList {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+}
+
+/* sidebarのスクロール */
+#sidebar::-webkit-scrollbar {
+    width: 8px;
+}
+
+#sidebar::-webkit-scrollbar-thumb {
+    background: #b8c7d1;
+    border-radius: 4px;
+}
+
+#sidebar::-webkit-scrollbar-track {
+    background: transparent;
 }

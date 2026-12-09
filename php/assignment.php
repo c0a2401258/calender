@@ -45,7 +45,7 @@ if($action == 'insert'){
     // 課題の取得
     $user_id = $_SESSION['user_id'];  // ユーザーIDを取得
 
-    $sql = "SELECT * FROM assignments WHERE user_id = '$user_id'";
+    $sql = "SELECT assignments.*, lectures.subject FROM assignments LEFT JOIN lectures ON assignments.lecture_id = lectures.id WHERE assignments.user_id = '$user_id'";
 
     $result = $conn->query($sql);
 
@@ -77,6 +77,38 @@ if($action == 'insert'){
 
     header('Content-Type: application/json');
     echo json_encode($response);
+}else if($action == 'delete'){  // 課題の削除
+
+    $user_id = $_SESSION['user_id'];
+
+    $assignment_id = $data['assignment_id'];
+
+    $sql =
+    "DELETE FROM assignments
+     WHERE id = '$assignment_id'
+     AND user_id = '$user_id'";
+
+    $result = $conn->query($sql);
+
+    if($result){
+
+        $response = array(
+            "status" => "success",
+            "message" => "課題を削除しました"
+        );
+
+    }else{
+
+        $response = array(
+            "status" => "error",
+            "message" => "課題の削除に失敗しました"
+        );
+
+    }
+
+    header('Content-Type: application/json');
+    echo json_encode($response);
+
 }
 
 ?>
