@@ -1,3 +1,4 @@
+
 <?php
 
 // =================================
@@ -5,56 +6,132 @@
 // ・追加
 // ・取得
 // 担当：C
-// ================================= 
-
-// データベース接続
-include "db.php";
+// =================================
 
 // SESSIONの開始
 session_start();
 
-// JSONデータを取得（jsから取得）
+// データベース接続
+include "db.php";
+
+// 講義スケジュール管理
+include "lecture_schedule.php";
+
+// JSONデータを取得
 $data = json_decode(file_get_contents('php://input'), true);
 
-$action = $data['action'];  // アクションを取得（追加・取得）
+$action = $data['action'] ?? '';
 
-if($action == "insert"){
-    // 講義の追加
-    $user_id = $_SESSION['user_id'];  // ユーザーIDを取得
-    $subject = $data['subject'];  // 講義を取得
-    $day_of_week = $data['day_of_week'];  // 曜日を取得
-    $period = $data['period'];  // 時限を取得
-    $room = $data['room']; // 教室を取得
-    $teacher = $data['teacher'];  // 先生を取得
+header('Content-Type: application/json');
 
-    $sql = "INSERT INTO lectures(user_id, subject, day_of_week, period, room, teacher) VALUES ('$user_id', '$subject', '$day_of_week', '$period', '$room', '$teacher')";
+// ログイン確認
+if (!isset($_SESSION['user_id'])) {
+    echo json_encode([
+        "status" => "error",
+        "message" => "ログインしてください"
+    ]);
+    exit;
+}
 
-    $result = $conn->query($sql);
+$user_id = (int)$_SESSION['user_id'];
 
-    if($result){
-        $response = array("status" => "success", "message" => "講義が追加されました");
-    }else{
-        $response = array("status" => "error", "message" => "講義の追加に失敗しました");
+if ($action == "insert") {
+
+    // 講義情報を取得
+    $subject = $data['subject'] ?? '';
+    $day_of_week = (int)($data['day_of_week'] ?? 0);
+    $period = (int)($data['period'] ?? 0);
+    $room = $data['room'] ?? '';
+    $teacher = $data['teacher'] ?? '';
+    $first_date = $data['first_date'] ?? '';
+
+    // 入力確認
+    if (
+        $subject == '' ||
+        $day_of_week < 1 || $day_of_week > 7 ||
+        $period < 1 || $period > 6 ||
+        $first_date == ''
+    ) {
+        echo json_encode([
+            "status" => "error",
+            "message" => "入力内容を確認してください"
+        ]);
+        exit;
     }
 
-    header('Content-Type: application/json');
+    // 講義を追加
+    $sql = "INSERT INTO lectures
+            (user_id, subject, day_of_week, period, room, teacher, first_date)
+            VALUES (?, ?, ?, ?, ?, ?, ?)";
+
+    $stmt = $conn->prepare($sql);
+
+    $stmt->bind_param(
+        "isiisss",
+        $user_id,
+        $subject,
+        $day_of_week,
+        $period,
+        $room,
+        $teacher,
+        $first_date
+    );
+
+    $result = $stmt->execute();
+
+    if ($result) {
+
+        // 登録した講義のIDを取得
+        $lecture_id = $conn->insert_id;
+
+        // 14週間分の講義スケジュールを追加
+        $schedule_result = insert_lecture_schedule(
+            $conn,
+            $user_id,
+            $lecture_id
+        );
+
+        if ($schedule_result) {
+            $response = array(
+                "status" => "success",
+                "message" => "講義と14週間分のスケジュールが追加されました"
+            );
+        } else {
+            $response = array(
+                "status" => "error",
+                "message" => "講義は追加されましたが、スケジュールの追加に失敗しました"
+            );
+        }
+
+    } else {
+
+        $response = array(
+            "status" => "error",
+            "message" => "講義の追加に失敗しました"
+        );
+    }
+
     echo json_encode($response);
-}else if($action == 'select'){
-    // 講義の取得
-    $user_id = $_SESSION['user_id'];  // ユーザーIDを取得
 
-    $sql = "SELECT * FROM lectures WHERE user_id = '$user_id'";
+} else if ($action == "select") {
 
-    $result = $conn->query($sql);
+    // 講義を取得
+    $sql = "SELECT * FROM lectures WHERE user_id = ?";
+
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("i", $user_id);
+    $stmt->execute();
+
+    $result = $stmt->get_result();
 
     $lectures = array();
 
-    while($row = $result->fetch_assoc()){
+    while ($row = $result->fetch_assoc()) {
         $lectures[] = $row;
     }
 
-    header('Content-Type: application/json');
     echo json_encode($lectures);
+  
 }else if($action == 'delete'){   // 講義の削除
 
     $user_id = $_SESSION['user_id'];
@@ -86,6 +163,14 @@ if($action == "insert"){
 
     header('Content-Type: application/json');
     echo json_encode($response);
+  
+  } else {
+
+    echo json_encode([
+        "status" => "error",
+        "message" => "不正なアクションです"
+    ]);
 
 }
+
 ?>
