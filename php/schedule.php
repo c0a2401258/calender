@@ -39,7 +39,7 @@ include "db.php";
 // JSONデータを取得（jsから取得）
 $data = json_decode(file_get_contents('php://input'), true);
 
-$action = $data['action'];  //アクションを取得（追加、取得、変更、削除）
+$action = $data['action'] ?? '';  //アクションを取得（追加、取得、変更、削除）
 
 if($action == "insert"){
     // 予定の追加
@@ -49,10 +49,11 @@ if($action == "insert"){
     $end_time = $data['end_time'];  //予定の終了時間を取得
     $created_at = date('Y-m-d H:i:s');  //現在の日時を取得
     $category = $data['category'];  //予定のカテゴリを取得
+    $all_day = !empty($data['all_day']) ? 1 : 0;  //終日かどうか
 
-    $sql = "INSERT INTO schedule (user_id, title, description, start_time, end_time, created_at, category) VALUES ('$user_id', '$title', '$description', '$start_time', '$end_time', '$created_at', '$category')";
-
-    $result = $conn->query($sql);
+    $stmt = $conn->prepare("INSERT INTO schedule (user_id, title, description, start_time, end_time, created_at, category, all_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt->bind_param("issssssi", $user_id, $title, $description, $start_time, $end_time, $created_at, $category, $all_day);
+    $result = $stmt->execute();
 
     if($result){
         $response = array("status" => "success", "message" => "予定が追加されました");
@@ -60,15 +61,15 @@ if($action == "insert"){
         $response = array("status" => "error", "message" => "予定の追加に失敗しました");
     }
 
-    header('Content-Type: application/json');
-    echo json_encode($response);
+    echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
 }else if($action == "select"){
     // 予定の取得
 
-    $sql = "SELECT * FROM schedule WHERE user_id = '$user_id'";
-
-    $result = $conn->query($sql);
+    $stmt = $conn->prepare("SELECT * FROM schedule WHERE user_id = ?");
+    $stmt->bind_param("i", $user_id);
+    $stmt->execute();
+    $result = $stmt->get_result();
 
     $schedules = array();
 
@@ -76,21 +77,21 @@ if($action == "insert"){
         $schedules[] = $row;
     }
 
-    header('Content-Type: application/json');
-    echo json_encode($schedules);
+    echo json_encode($schedules, JSON_UNESCAPED_UNICODE);
     
 }else if($action == "update"){
     // 予定の変更
-    $schedule_id = $data['schedule_id'];  //予定IDを取得
+    $schedule_id = (int)$data['schedule_id'];  //予定IDを取得
     $title = $data['title'];  //予定のタイトルを取得
     $description = $data['description'];  //予定の詳細を取得
     $start_time = $data['start_time'];  //予定の開始時間を取得
     $end_time = $data['end_time'];  //予定の終了時間を取得
     $category = $data['category'];  //予定のカテゴリを取得
+    $all_day = !empty($data['all_day']) ? 1 : 0;  //終日かどうか
 
-    $sql = "UPDATE schedule SET title = '$title', description = '$description', start_time = '$start_time', end_time = '$end_time', category = '$category' WHERE id = '$schedule_id' AND user_id = '$user_id'";
-
-    $result = $conn->query($sql);
+    $stmt = $conn->prepare("UPDATE schedule SET title = ?, description = ?, start_time = ?, end_time = ?, category = ?, all_day = ? WHERE id = ? AND user_id = ?");
+    $stmt->bind_param("sssssiii", $title, $description, $start_time, $end_time, $category, $all_day, $schedule_id, $user_id);
+    $result = $stmt->execute();
 
     if($result){
         $response = array("status" => "success", "message" => "予定が更新されました");
@@ -98,16 +99,15 @@ if($action == "insert"){
         $response = array("status" => "error", "message" => "予定の更新に失敗しました");
     }
 
-    header('Content-Type: application/json');
-    echo json_encode($response);
+    echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
 }else if($action == "delete"){
     // 予定の削除
-    $schedule_id = $data['schedule_id'];  //予定IDを取得
+    $schedule_id = (int)$data['schedule_id'];  //予定IDを取得
 
-    $sql = "DELETE FROM schedule WHERE id = '$schedule_id' AND user_id = '$user_id'";
-
-    $result = $conn->query($sql);
+    $stmt = $conn->prepare("DELETE FROM schedule WHERE id = ? AND user_id = ?");
+    $stmt->bind_param("ii", $schedule_id, $user_id);
+    $result = $stmt->execute();
 
     if($result){
         $response = array("status" => "success", "message" => "予定が削除されました");
@@ -115,8 +115,7 @@ if($action == "insert"){
         $response = array("status" => "error", "message" => "予定の削除に失敗しました");
     }
 
-    header('Content-Type: application/json');
-    echo json_encode($response);
+    echo json_encode($response, JSON_UNESCAPED_UNICODE);
 }
 
 ?>

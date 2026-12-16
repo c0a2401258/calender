@@ -22,6 +22,15 @@ const colorInput = document.getElementById("eventColor");
 const formError = document.getElementById("formError");
 const deleteBtn = document.getElementById("deleteBtn");
 
+const allDayInput = document.getElementById("eventAllDay");
+const timeFields = document.getElementById("timeFields");
+
+// 終日のチェックに合わせて、時刻の入力欄を出し入れする
+function updateTimeFields() {
+    timeFields.classList.toggle("hidden", allDayInput.checked);
+}
+
+allDayInput.addEventListener("change", updateTimeFields);
 
 // 選択中の日付
 let selectedDate = new Date();
@@ -36,6 +45,19 @@ if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
 
 let editingId = null;
 let events = [];
+
+// チェックボックス
+const workCheck = document.getElementById("workCheck");
+const privateCheck = document.getElementById("privateCheck");
+
+// 表示してよい分類か判定する
+function isCategoryVisible(category) {
+    if (category === "work") return workCheck.checked;
+    if (category === "private") return privateCheck.checked;
+
+    // 講義など、チェックボックスがない分類は常に表示
+    return true;
+}
 
 
 // 日付を YYYY-MM-DD 形式にする
@@ -80,6 +102,7 @@ function renderSchedule() {
     // 選択した日付の予定だけ取得
     const todaysEvents = events
         .filter(event => event.date === dateKey)
+        .filter(event => isCategoryVisible(event.color))
         .sort((a, b) => a.start.localeCompare(b.start));
 
     // 終日の予定
@@ -126,46 +149,115 @@ function renderSchedule() {
     const rowHeight = rows[0]?.getBoundingClientRect().height || 64;
 
     // 時刻指定の予定を表示
-    todaysEvents
-        .filter(event => !event.allDay)
-        .forEach(event => {
-            const start = minutesFromTime(event.start);
-            const end = minutesFromTime(event.end);
+    const timedEvents = todaysEvents.filter(event => !event.allDay);
 
-            // 開始時刻の時間行の中での位置
-            const top = ((start % 60) / 60) * rowHeight;
+    // 表示上の最小の高さ(44px)を、分に換算
+    const minMinutes = (44 / rowHeight) * 60;
 
-            // 予定の長さに合わせて高さを設定
-            const height = Math.max(
-                ((end - start) / 60) * rowHeight,
-                44
-            );
+    // 各予定の開始・終了(分)を計算
+    const items = timedEvents.map(event => {
+        const start = minutesFromTime(event.start);
+        const end = minutesFromTime(event.end);
 
-            const block = document.createElement("button");
+        return {
+            event,
+            start,
+            end,
+            // 短い予定は最小の高さ分まで「占有している」とみなす
+            visualEnd: Math.max(end, start + minMinutes),
+            column: 0,
+            columns: 1
+        };
+    });
 
-            block.type = "button";
-            block.className = `event-block color-${event.color}`;
-            block.style.top = `${top}px`;
-            block.style.height = `${height}px`;
-            block.innerHTML = "<strong></strong><span></span>";
+    // 開始が早い順に並べる
+    items.sort((a, b) => a.start - b.start || a.end - b.end);
 
-            block.querySelector("strong").textContent = event.title;
+    // かぶっている予定のグループごとに、列を割り当てる
+    let group = [];
+    let groupEnd = -1;
 
-            block.querySelector("span").textContent =
-                `${event.start}～${event.end}` +
-                (event.description ? ` ・ ${event.description}` : "");
+    function finishGroup() {
+        const columnCount =
+            Math.max(...group.map(item => item.column)) + 1;
 
-            block.title = "クリックして編集";
-
-            block.addEventListener("click", () => {
-                openEditDialog(event.id);
-            });
-
-            // 開始時刻の行に配置
-            const targetRow = rows[Math.min(Math.floor(start / 60), 23)];
-
-            targetRow.querySelector(".hour-track").appendChild(block);
+        group.forEach(item => {
+            item.columns = columnCount;
         });
+    }
+
+    items.forEach(item => {
+        // 前のグループと重ならないなら、グループを確定する
+        if (group.length > 0 && item.start >= groupEnd) {
+            finishGroup();
+            group = [];
+            groupEnd = -1;
+        }
+
+        // 空いている一番左の列を探す
+        const usedColumns = group
+            .filter(other => other.visualEnd > item.start)
+            .map(other => other.column);
+
+        let column = 0;
+        while (usedColumns.includes(column)) {
+            column++;
+        }
+
+        item.column = column;
+        group.push(item);
+        groupEnd = Math.max(groupEnd, item.visualEnd);
+    });
+
+    if (group.length > 0) {
+        finishGroup();
+    }
+
+    // 予定を画面に配置する
+    items.forEach(item => {
+        const event = item.event;
+
+        // 開始時刻の時間行の中での位置
+        const top = ((item.start % 60) / 60) * rowHeight;
+
+        // 予定の長さに合わせて高さを設定
+        const height = Math.max(
+            ((item.end - item.start) / 60) * rowHeight,
+            44
+        );
+
+        const block = document.createElement("button");
+
+        block.type = "button";
+        block.className = `event-block color-${event.color}`;
+        block.style.top = `${top}px`;
+        block.style.height = `${height}px`;
+
+        // かぶっている予定は、横に並べる
+        const widthPercent = 100 / item.columns;
+        block.style.left = `calc(${widthPercent * item.column}% + 4px)`;
+        block.style.right = "auto";
+        block.style.width = `calc(${widthPercent}% - 8px)`;
+
+        block.innerHTML = "<strong></strong><span></span>";
+
+        block.querySelector("strong").textContent = event.title;
+
+        block.querySelector("span").textContent =
+            `${event.start}～${event.end}` +
+            (event.description ? ` ・ ${event.description}` : "");
+
+        block.title = "クリックして編集";
+
+        block.addEventListener("click", () => {
+            openEditDialog(event.id);
+        });
+
+        // 開始時刻の行に配置
+        const targetRow = rows[Math.min(Math.floor(item.start / 60), 23)];
+
+        targetRow.querySelector(".hour-track").appendChild(block);
+    });
 }
 
 
@@ -187,7 +279,9 @@ function openCreateDialog(date = toDateKey(selectedDate), start = "09:00") {
         `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:` +
         `${String(endMinutes % 60).padStart(2, "0")}`;
 
-    colorInput.value = "blue";
+    colorInput.value = "work";
+    allDayInput.checked = false;
+    updateTimeFields();
     deleteBtn.classList.add("hidden");
     formError.textContent = "";
 
@@ -212,6 +306,8 @@ function openEditDialog(id) {
     endInput.value = event.allDay ? "10:00" : event.end;
     descriptionInput.value = event.description || "";
     colorInput.value = event.color;
+    allDayInput.checked = event.allDay;
+    updateTimeFields();
 
     deleteBtn.classList.remove("hidden");
     formError.textContent = "";
@@ -314,8 +410,8 @@ async function loadSchedules() {
         start: String(item.start_time).slice(11, 16),
         end: String(item.end_time).slice(11, 16),
         description: item.description || "",
-        color: item.category || "blue",
-        allDay: false
+        color: item.category || "work",
+        allDay: Number(item.all_day) === 1
     }));
 
     // 予定を再表示する
@@ -330,8 +426,11 @@ eventForm.addEventListener("submit", async event => {
 
     const title = titleInput.value.trim();
     const date = dateInput.value;
-    const start = startInput.value;
-    const end = endInput.value;
+    const allDay = allDayInput.checked;
+
+    // 終日のときは時刻を固定する
+    const start = allDay ? "00:00" : startInput.value;
+    const end = allDay ? "23:59" : endInput.value;
 
     if (!title || !date || !start || !end) {
         formError.textContent = "必要な項目を入力してください。";
@@ -350,7 +449,8 @@ eventForm.addEventListener("submit", async event => {
         description: descriptionInput.value.trim(),
         start_time: `${date} ${start}:00`,
         end_time: `${date} ${end}:00`,
-        category: colorInput.value
+        category: colorInput.value,
+        all_day: allDay ? 1 : 0
     };
 
     if (editingId !== null) {
@@ -441,6 +541,10 @@ document.getElementById("backBtn").addEventListener("click", () => {
 document.getElementById("menuBtn").addEventListener("click", () => {
     alert("メニュー機能は後から追加できます。");
 });
+
+// 表示する予定の切り替え
+workCheck.addEventListener("change", renderSchedule);
+privateCheck.addEventListener("change", renderSchedule);
 
 
 // 初期表示

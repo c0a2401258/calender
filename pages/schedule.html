@@ -25,6 +25,20 @@
     </header>
 
     <main class="page">
+
+        <!-- 表示する予定の切り替え -->
+        <div class="filter-bar">
+            <span>表示する予定：</span>
+            <label>
+                <input type="checkbox" id="workCheck" checked>
+                仕事
+            </label>
+            <label>
+                <input type="checkbox" id="privateCheck" checked>
+                プライベート
+            </label>
+        </div>
+
         <section class="day-calendar">
             <div class="all-day-row">
                 <div class="time-label">終日</div>
@@ -62,17 +76,24 @@
                 <input id="eventDate" type="date" required>
             </label>
 
-            <div class="field-row">
+            <!-- 追加:終日のチェック -->
+            <label class="all-day-check">
+                <input type="checkbox" id="eventAllDay">
+                終日(時刻を指定しない)
+            </label>
+
+            <div class="field-row" id="timeFields">
+
                 <label class="field">
                     開始時刻
                     <input id="eventStart" type="time"
-                           value="09:00" required>
+                           value="09:00">
                 </label>
 
                 <label class="field">
                     終了時刻
                     <input id="eventEnd" type="time"
-                           value="10:00" required>
+                           value="10:00">
                 </label>
             </div>
 
@@ -83,12 +104,11 @@
             </label>
 
             <label class="field">
-                色
+                内容
                 <select id="eventColor">
-                    <option value="blue">青</option>
-                    <option value="green">緑</option>
-                    <option value="orange">オレンジ</option>
-                    <option value="purple">紫</option>
+                    <option value="work">仕事</option>
+                    <option value="private">プライベート</option>
+                    <option value="lecture">講義</option>
                 </select>
             </label>
 
