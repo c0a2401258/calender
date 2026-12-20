@@ -378,7 +378,6 @@ async function saveLecture() {
     console.log("保存ボタンが押されました");
 
     const data = {
-
         action: "insert",
 
         subject:
@@ -394,7 +393,10 @@ async function saveLecture() {
             document.getElementById("lectureRoom").value,
 
         teacher:
-            document.getElementById("lectureTeacher").value
+            document.getElementById("lectureTeacher").value,
+
+        first_date:
+            document.getElementById("lectureFirstDate").value
     };
 
     console.log(data);
@@ -635,8 +637,6 @@ async function loadAssignments() {
                 ${month}/${day}
                 ${hours}:${minutes}
 
-                (${deadline.getMonth() + 1}/${deadline.getDate()})
-
             </span>
 
             <button
@@ -729,6 +729,8 @@ function clearLectureForm() {
     document.getElementById("lecturePeriod").value = "1";
 
     document.getElementById("lectureRoom").value = "";
+
+    document.getElementById("lectureFirstDate").value = "";
 
 }
 
