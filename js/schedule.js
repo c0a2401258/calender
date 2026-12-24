@@ -14,7 +14,7 @@ const eventDialog = document.getElementById("eventDialog");
 const eventForm = document.getElementById("eventForm");
 
 const titleInput = document.getElementById("eventTitle");
-const dateInput = document.getElementById("eventDate");
+const endDateInput = document.getElementById("eventEndDate");
 const startInput = document.getElementById("eventStart");
 const endInput = document.getElementById("eventEnd");
 const descriptionInput = document.getElementById("eventDescription");
@@ -30,7 +30,12 @@ function updateTimeFields() {
     timeFields.classList.toggle("hidden", allDayInput.checked);
 }
 
-allDayInput.addEventListener("change", updateTimeFields);
+// 開始日を変えたら、終了日が前にならないように合わせる
+dateInput.addEventListener("change", () => {
+    if (!endDateInput.value || endDateInput.value < dateInput.value) {
+        endDateInput.value = dateInput.value;
+    }
+});
 
 // 選択中の日付
 let selectedDate = new Date();
@@ -88,6 +93,12 @@ function minutesFromTime(time) {
     return hours * 60 + minutes;
 }
 
+// 2026-12-09 を 12/9 の形にする
+function shortDate(dateKey) {
+    const [, month, day] = dateKey.split("-").map(Number);
+
+    return `${month}/${day}`;
+}
 
 // カレンダーを表示
 function renderSchedule() {
@@ -99,12 +110,36 @@ function renderSchedule() {
     allDayEvents.innerHTML = "";
     timeGrid.innerHTML = "";
 
-    // 選択した日付の予定だけ取得
     const todaysEvents = events
-        .filter(event => event.date === dateKey)
+        // 開始日〜終了日の間なら、その日に表示する
+        .filter(event => event.date <= dateKey && dateKey <= event.endDate)
         .filter(event => isCategoryVisible(event.color))
-        .sort((a, b) => a.start.localeCompare(b.start));
+        // 前日から続く予定が、ちょうど0:00に終わるときは表示しない
+        .filter(event =>
+            event.allDay ||
+            !(event.date !== dateKey &&
+                event.endDate === dateKey &&
+                event.end === "00:00")
+        )
+        // この日の分の開始・終了時刻に直す
+        .map(event => {
+            const isFirstDay = event.date === dateKey;
+            const isLastDay = event.endDate === dateKey;
 
+            const rangeText =
+                event.date === event.endDate
+                    ? `${event.start}～${event.end}`
+                    : `${shortDate(event.date)} ${event.start}～` +
+                    `${shortDate(event.endDate)} ${event.end}`;
+
+            return {
+                ...event,
+                start: isFirstDay ? event.start : "00:00",
+                end: isLastDay ? event.end : "23:59",
+                rangeText: rangeText
+            };
+        })
+        .sort((a, b) => a.start.localeCompare(b.start));
     // 終日の予定
     todaysEvents
         .filter(event => event.allDay)
@@ -244,7 +279,7 @@ function renderSchedule() {
         block.querySelector("strong").textContent = event.title;
 
         block.querySelector("span").textContent =
-            `${event.start}～${event.end}` +
+            `${event.rangeText}` +
             (event.description ? ` ・ ${event.description}` : "");
 
         block.title = "クリックして編集";
@@ -270,6 +305,7 @@ function openCreateDialog(date = toDateKey(selectedDate), start = "09:00") {
     document.getElementById("dialogTitle").textContent = "予定を作成";
 
     dateInput.value = date;
+    endDateInput.value = date;
     startInput.value = start;
 
     const startMinutes = minutesFromTime(start);
@@ -407,6 +443,7 @@ async function loadSchedules() {
         id: Number(item.id),
         title: item.title,
         date: String(item.start_time).slice(0, 10),
+        endDate: String(item.end_time).slice(0, 10),
         start: String(item.start_time).slice(11, 16),
         end: String(item.end_time).slice(11, 16),
         description: item.description || "",
@@ -426,18 +463,26 @@ eventForm.addEventListener("submit", async event => {
 
     const title = titleInput.value.trim();
     const date = dateInput.value;
+    const endDate = endDateInput.value;
     const allDay = allDayInput.checked;
 
     // 終日のときは時刻を固定する
     const start = allDay ? "00:00" : startInput.value;
     const end = allDay ? "23:59" : endInput.value;
 
-    if (!title || !date || !start || !end) {
+    if (!title || !date || !endDate || !start || !end) {
         formError.textContent = "必要な項目を入力してください。";
         return;
     }
 
-    if (end <= start) {
+    if (endDate < date) {
+        formError.textContent =
+            "終了日は開始日以降にしてください。";
+        return;
+    }
+
+    // 同じ日の予定だけ、時刻の前後を確認する
+    if (endDate === date && end <= start) {
         formError.textContent =
             "終了時刻は開始時刻より後にしてください。";
         return;
@@ -448,11 +493,10 @@ eventForm.addEventListener("submit", async event => {
         title: title,
         description: descriptionInput.value.trim(),
         start_time: `${date} ${start}:00`,
-        end_time: `${date} ${end}:00`,
+        end_time: `${endDate} ${end}:00`,
         category: colorInput.value,
         all_day: allDay ? 1 : 0
     };
-
     if (editingId !== null) {
         data.schedule_id = editingId;
     }
