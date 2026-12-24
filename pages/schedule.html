@@ -71,10 +71,17 @@
                        maxlength="80" placeholder="例：授業">
             </label>
 
-            <label class="field">
-                日付
-                <input id="eventDate" type="date" required>
-            </label>
+            <div class="field-row">
+                <label class="field">
+                    開始日
+                    <input id="eventDate" type="date" required>
+                </label>
+
+                <label class="field">
+                    終了日
+                    <input id="eventEndDate" type="date" required>
+                </label>
+            </div>>
 
             <!-- 追加:終日のチェック -->
             <label class="all-day-check">
@@ -108,7 +115,6 @@
                 <select id="eventColor">
                     <option value="work">仕事</option>
                     <option value="private">プライベート</option>
-                    <option value="lecture">講義</option>
                 </select>
             </label>
 
